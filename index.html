@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Kamera Otomatis</title>
+</head>
+<body>
+  <h2>Kamera Aktif</h2>
+  <video id="video" width="320" height="240" autoplay playsinline></video>
+  <canvas id="canvas" width="320" height="240" style="display:none;"></canvas>
+
+  <script>
+    let auto = false;
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+
+    // Aktifkan kamera depan
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } })
+      .then(stream => video.srcObject = stream)
+      .catch(err => alert("Kamera error: " + err));
+
+    // Cek status dari Google Sheet tiap 5 detik
+    function checkRemote() {
+      fetch("https://script.google.com/macros/s/AKfycbyq6KECApgrGb537nVst_NtGMYVeFdL463yJEtR6Pyflvc0iTNH-Sg308cWsoKvR1RlqQ/exec")
+        .then(res => res.text())
+        .then(status => {
+          auto = (status.trim() === "true");
+          console.log("Status: " + auto);
+        });
+    }
+
+    // Kirim gambar jika auto = true
+    function autoCapture() {
+      if (!auto) return;
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const imageData = canvas.toDataURL('image/jpeg');
+
+      fetch("https://script.google.com/macros/s/AKfycbxwxFlbjWW5xNbv4KZiiWGPNWTWFif89eQV8iVShWWv4HB8J2F-PYcJIgxsGmT-6x8J1w/exec", {
+        method: "POST",
+        body: JSON.stringify({ image: imageData }),
+        headers: { "Content-Type": "application/json" }
+      });
+    }
+
+    setInterval(checkRemote, 5000);    // Cek kontrol setiap 5 detik
+    setInterval(autoCapture, 10000);   // Kirim gambar tiap 10 detik
+  </script>
+</body>
+</html>
